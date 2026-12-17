@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>G0464: Database Rescue</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: rgba(11, 18, 32, 0.92);
+    --border: rgba(56, 189, 248, 0.35);
+    --cyan: #38bdf8;
+    --emerald: #34d399;
+    --amber: #f59e0b;
+    --red: #f43f5e;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  #game-wrap { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; width: 100%; height: 100%; background: #070b14; touch-action: none; }
+  .overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(5, 8, 16, 0.78); backdrop-filter: blur(6px); z-index: 20;
+  }
+  .hidden { display: none !important; }
+  .card {
+    width: min(92vw, 480px); background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 24px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    text-align: center;
+  }
+  h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: 0.5px; color: var(--cyan); }
+  h2 { margin: 0 0 12px; font-size: 22px; color: #fff; }
+  p { margin: 6px 0 16px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+  .badge {
+    display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px;
+    font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
+    background: rgba(56, 189, 248, 0.14); color: var(--cyan); border: 1px solid var(--border);
+    margin-bottom: 10px;
+  }
+  .btn-col { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+  .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+  button {
+    cursor: pointer; border: 1px solid var(--border); border-radius: 10px;
+    padding: 11px 18px; font-size: 15px; font-weight: 600; color: #fff;
+    background: rgba(30, 41, 59, 0.85); transition: transform 0.08s ease, background 0.15s ease;
+  }
+  button:hover { background: rgba(56, 189, 248, 0.22); }
+  button:active { transform: scale(0.97); }
+  button.primary { background: linear-gradient(135deg, #0284c7, #0ea5e9); border-color: #7dd3fc; }
+  button.primary:hover { background: linear-gradient(135deg, #0369a1, #38bdf8); }
+  button.danger { border-color: rgba(244, 63, 94, 0.5); color: #fda4af; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .hud {
+    position: absolute; top: 10px; left: 12px; right: 12px; display: flex;
+    justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 10;
+    gap: 10px; flex-wrap: wrap;
+  }
+  .hud-group {
+    display: flex; align-items: center; gap: 12px; background: rgba(7, 11, 20, 0.72);
+    border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 7px 12px;
+    font-size: 13px; font-weight: 600;
+  }
+  .hp-dots { display: flex; gap: 5px; }
+  .hp-dot {
+    width: 14px; height: 14px; border-radius: 3px; background: var(--emerald);
+    box-shadow: 0 0 8px rgba(52, 211, 153, 0.6);
+  }
+  .hp-dot.empty { background: #1e293b; box-shadow: none; border: 1px solid #334155; }
+  .hud-btn {
+    pointer-events: auto; padding: 6px 12px; font-size: 13px; border-radius: 8px;
+  }
+  .setting-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0; border-bottom: 1px solid rgba(148, 163, 184, 0.14); font-size: 14px;
+  }
+  .setting-row input[type="range"] { width: 150px; accent-color: var(--cyan); }
+  .touch-controls {
+    position: absolute; bottom: 14px; left: 14px; right: 14px;
+    display: none; justify-content: space-between; align-items: flex-end; z-index: 15; pointer-events: none;
+  }
+  @media (pointer: coarse), (max-width: 900px) {
+    .touch-controls { display: flex; }
+  }
+  .touch-cluster { display: flex; gap: 10px; pointer-events: auto; }
+  .touch-btn {
+    width: 58px; height: 58px; border-radius: 50%; font-size: 16px; font-weight: 700;
+    background: rgba(15, 23, 42, 0.68); border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #e0f2fe; display: flex; align-items: center; justify-content: center;
+    touch-action: none; padding: 0;
+  }
+  .touch-btn.active { background: rgba(56, 189, 248, 0.4); }
+  .controls-hint {
+    font-size: 12px; color: var(--muted); margin-top: 12px;
+    border-top: 1px solid rgba(148, 163, 184, 0.15); padding-top: 10px;
+  }
+  .stars { font-size: 28px; letter-spacing: 6px; color: var(--amber); margin: 6px 0; }
+</style>
+</head>
+<body>
+<div id="game-wrap">
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-group">
+      <div class="hp-dots" id="hud-hp"></div>
+      <span id="hud-level">L1</span>
+      <span id="hud-records" style="color:var(--emerald)">HEX: 0/0</span>
+      <span id="hud-score" style="color:var(--cyan)">0</span>
+      <span id="hud-timer" style="color:#fff">00:00</span>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button id="btn-mute" class="hud-btn" title="Toggle Audio">🔊</button>
+      <button id="btn-pause" class="hud-btn" title="Pause (Esc/P)">⏸</button>
+    </div>
+  </div>
+
+  <!-- Touch Controls -->
+  <div id="touch-controls" class="touch-controls hidden">
+    <div class="touch-cluster">
+      <button class="touch-btn" data-key="ArrowLeft">◀</button>
+      <button class="touch-btn" data-key="ArrowRight">▶</button>
+    </div>
+    <div class="touch-cluster">
+      <button class="touch-btn" data-key="KeyJ" style="border-color:rgba(52,211,153,0.6)">⚡</button>
+      <button class="touch-btn" data-key="ShiftLeft" style="border-color:rgba(245,158,11,0.6)">»</button>
+      <button class="touch-btn" data-key="Space">▲</button>
+    </div>
+  </div>
+
+  <!-- Main Menu -->
+  <div id="menu-screen" class="overlay">
+    <div class="card">
+      <div class="badge">G0464 • Cyber Action Platformer</div>
+      <h1>Database Rescue</h1>
+      <p>Restore intact <strong>Hexagon (⬡)</strong> records while purging or avoiding corrupted <strong>X-Diamond (◆×)</strong> entries across 3 server vaults.</p>
+      <div class="btn-col">
+        <button id="btn-play" class="primary">Play Game</button>
+        <button id="btn-continue" class="hidden">Continue Saved Run</button>
+        <button id="btn-levels">Level Selection</button>
+        <button id="btn-settings">Settings</button>
+      </div>
+      <div class="controls-hint">
+        Move: A/D or Arrows &nbsp;|&nbsp; Jump/Double: Space/W &nbsp;|&nbsp; Dash: Shift &nbsp;|&nbsp; Purge Pulse: J &nbsp;|&nbsp; Debug: F1
+      </div>
+    </div>
+  </div>
+
+  <!-- Level Selection -->
+  <div id="level-screen" class="overlay hidden">
+    <div class="card">
+      <h2>Level Selection</h2>
+      <div class="btn-col">
+        <button data-level="0" class="primary">1. Calibration Vault</button>
+        <button data-level="1" id="lvl-btn-1">2. Shifting Sector (Countdown)</button>
+        <button data-level="2" id="lvl-btn-2">3. Overclock Core (Boss Fight)</button>
+      </div>
+      <div class="btn-row">
+        <button id="btn-level-back">Back</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div id="settings-screen" class="overlay hidden">
+    <div class="card">
+      <h2>Settings</h2>
+      <div class="setting-row">
+        <span>Music Volume</span>
+        <input type="range" id="set-music" min="0" max="1" step="0.05" value="0.35" />
+      </div>
+      <div class="setting-row">
+        <span>SFX Volume</span>
+        <input type="range" id="set-sfx" min="0" max="1" step="0.05" value="0.65" />
+      </div>
+      <div class="setting-row">
+        <span>Screen Shake</span>
+        <button id="set-shake" style="padding:5px 12px; font-size:13px;">ON</button>
+      </div>
+      <div class="setting-row">
+        <span>Reset Saved Progress</span>
+        <button id="set-reset" class="danger" style="padding:5px 12px; font-size:13px;">Reset</button>
+      </div>
+      <div class="btn-row">
+        <button id="btn-settings-back" class="primary">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Screen -->
+  <div id="pause-screen" class="overlay hidden">
+    <div class="card">
+      <h2>Paused</h2>
+      <div class="btn-col">
+        <button id="btn-resume" class="primary">Resume</button>
+        <button id="btn-restart-pause">Restart Level</button>
+        <button id="btn-pause-settings">Settings</button>
+        <button id="btn-pause-menu">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upgrade Screen (between levels) -->
+  <div id="upgrade-screen" class="overlay hidden">
+    <div class="card">
+      <div class="badge">Sector Restored</div>
+      <h2>Choose System Upgrade</h2>
+      <p id="upgrade-stats"></p>
+      <div class="btn-col">
+        <button id="upg-hp" class="primary">+1 Max Shield (Full Heal)</button>
+        <button id="upg-dash">Turbo Dash (-35% Cooldown)</button>
+        <button id="upg-pulse">Wide Purge Pulse (+40% Range)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div id="gameover-screen" class="overlay hidden">
+    <div class="card">
+      <div class="badge" style="color:var(--red); border-color:var(--red);">System Crash</div>
+      <h2>Database Corrupted</h2>
+      <p id="gameover-reason">Integrity lost. Reinitialize from checkpoint or restart.</p>
+      <div class="btn-col">
+        <button id="btn-retry" class="primary">Instant Restart</button>
+        <button id="btn-gameover-menu">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory Screen -->
+  <div id="victory-screen" class="overlay hidden">
+    <div class="card">
+      <div class="badge" style="color:var(--emerald); border-color:var(--emerald);">Kernel Restored</div>
+      <h2>Database Rescued!</h2>
+      <div id="victory-stars" class="stars">★★★</div>
+      <p id="victory-stats"></p>
+      <div class="btn-col">
+        <button id="btn-play-again" class="primary">Play Again</button>
+        <button id="btn-victory-menu">Main Menu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. CONFIG & TUNING
+  // =========================================================================
+  const CONFIG = {
+    FIXED_DT: 1 / 60,
+    MAX_FRAME_DT: 0.05,
+    GRAVITY: 1550,
+    PLAYER_SPEED: 310,
+    PLAYER_ACCEL: 2400,
+    PLAYER_FRICTION: 2000,
+    JUMP_VEL: -560,
+    DOUBLE_JUMP_VEL: -510,
+    JUMP_CUT: 0.48,
+    COYOTE_TIME: 0.1,
+    JUMP_BUFFER: 0.1,
+    DASH_SPEED: 740,
+    DASH_TIME: 0.16,
+    DASH_COOLDOWN: 0.85,
+    PULSE_TIME: 0.22,
+    PULSE_COOLDOWN: 0.45,
+    PULSE_BASE_RANGE: 78,
+    INVULN_TIME: 1.1,
+    HIT_STOP: 0.055,
+    MAX_PARTICLES: 160,
+    MAX_BULLETS: 40,
+    SAVE_KEY: 'g0464_db_rescue_v1',
+  };
+
+  // =========================================================================
+  // 2. SAFE STORAGE
+  // =========================================================================
+  const defaultSave = () => ({
+    unlockedLevel: 0,
+    bestScore: 0,
+    settings: { musicVol: 0.35, sfxVol: 0.65, shake: true },
+  });
+
+  function loadSave() {
+    try {
+      const raw = localStorage.getItem(CONFIG.SAVE_KEY);
+      if (!raw) return defaultSave();
+      const parsed = JSON.parse(raw);
+      return {
+        unlockedLevel: Number.isFinite(parsed.unlockedLevel) ? Math.min(2, Math.max(0, parsed.unlockedLevel)) : 0,
+        bestScore: Number.isFinite(parsed.bestScore) ? Math.max(0, parsed.bestScore) : 0,
+        settings: {
+          musicVol: typeof parsed.settings?.musicVol === 'number' ? parsed.settings.musicVol : 0.35,
+          sfxVol: typeof parsed.settings?.sfxVol === 'number' ? parsed.settings.sfxVol : 0.65,
+          shake: typeof parsed.settings?.shake === 'boolean' ? parsed.settings.shake : true,
+        },
+      };
+    } catch {
+      return defaultSave();
+    }
+  }
+
+  function writeSave(data) {
+    try {
+      localStorage.setItem(CONFIG.SAVE_KEY, JSON.stringify(data));
+    } catch {}
+  }
+
+  let saveData = loadSave();
+
+  // =========================================================================
+  // 3. WEB AUDIO SYNTH
+  // =========================================================================
+  const AudioSys = {
+    ctx: null,
+    muted: false,
+    musicTimer: null,
+    step: 0,
+    unlock() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        this.ctx = new AC();
+      }
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      if (!this.musicTimer) this.startMusicLoop();
+    },
+    tone(freq, dur, type = 'sine', vol = 0.2, slide = 0) {
+      if (this.muted || !this.ctx || saveData.settings.sfxVol <= 0.01) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur);
+      g.gain.setValueAtTime(vol * saveData.settings.sfxVol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur);
+    },
+    jump() { this.tone(280, 0.14, 'triangle', 0.22, 260); },
+    dash() { this.tone(440, 0.12, 'sawtooth', 0.12, -260); },
+    pulse() { this.tone(520, 0.18, 'square', 0.14, -220); },
+    collect() {
+      this.tone(587, 0.09, 'sine', 0.2);
+      setTimeout(() => this.tone(880, 0.14, 'sine', 0.2), 65);
+    },
+    purge() { this.tone(360, 0.11, 'square', 0.15, 220); },
+    hurt() { this.tone(170, 0.22, 'sawtooth', 0.24, -100); },
+    win() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.18, 'triangle', 0.2), i * 90)); },
+    startMusicLoop() {
+      const notes = [110, 110, 130.8, 110, 146.8, 130.8, 98, 110];
+      this.musicTimer = setInterval(() => {
+        if (this.muted || !this.ctx || this.ctx.state !== 'running' || gameState !== 'PLAYING') return;
+        const v = saveData.settings.musicVol * 0.08;
+        if (v <= 0.002) return;
+        const f = notes[this.step % notes.length];
+        this.step++;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(v, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.25);
+      }, 280);
+    },
+  };
+
+  // =========================================================================
+  // 4. INPUT MANAGER
+  // =========================================================================
+  const keys = Object.create(null);
+  const pressed = Object.create(null);
+
+  window.addEventListener('keydown', (e) => {
+    if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+    AudioSys.unlock();
+    if (!keys[e.code]) pressed[e.code] = true;
+    keys[e.code] = true;
+    if (e.code === 'F1') {
+      e.preventDefault();
+      debugMode = !debugMode;
+    }
+    if ((e.code === 'Escape' || e.code === 'KeyP') && (gameState === 'PLAYING' || gameState === 'PAUSED')) {
+      togglePause();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+  });
+  window.addEventListener('blur', () => {
+    for (const k in keys) keys[k] = false;
+    if (gameState === 'PLAYING') togglePause(true);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && gameState === 'PLAYING') togglePause(true);
+  });
+
+  // Touch buttons
+  document.querySelectorAll('.touch-btn').forEach((btn) => {
+    const code = btn.dataset.key;
+    const down = (ev) => {
+      ev.preventDefault();
+      AudioSys.unlock();
+      if (!keys[code]) pressed[code] = true;
+      keys[code] = true;
+      btn.classList.add('active');
+    };
+    const up = (ev) => {
+      ev.preventDefault();
+      keys[code] = false;
+      btn.classList.remove('active');
+    };
+    btn.addEventListener('touchstart', down, { passive: false });
+    btn.addEventListener('touchend', up, { passive: false });
+    btn.addEventListener('touchcancel', up, { passive: false });
+    btn.addEventListener('mousedown', down);
+    btn.addEventListener('mouseup', up);
+    btn.addEventListener('mouseleave', up);
+  });
+
+  // =========================================================================
+  // 5. CANVAS & CAMERA
+  // =========================================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  let viewW = 1280, viewH = 720, dpr = 1;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    canvas.width = Math.floor(viewW * dpr);
+    canvas.height = Math.floor(viewH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const camera = { x: 0, y: 0, shake: 0 };
+
+  // =========================================================================
+  // 6. OBJECT POOLS (PARTICLES & BULLETS)
+  // =========================================================================
+  const particles = Array.from({ length: CONFIG.MAX_PARTICLES }, () => ({
+    active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 1, size: 3, color: '#38bdf8',
+  }));
+  function spawnParticles(x, y, color, count = 10, speed = 180) {
+    let spawned = 0;
+    for (let i = 0; i < particles.length && spawned < count; i++) {
+      const p = particles[i];
+      if (!p.active) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = speed * (0.35 + Math.random() * 0.75);
+        p.active = true;
+        p.x = x; p.y = y;
+        p.vx = Math.cos(ang) * spd;
+        p.vy = Math.sin(ang) * spd - 40;
+        p.maxLife = 0.25 + Math.random() * 0.35;
+        p.life = p.maxLife;
+        p.size = 2 + Math.random() * 3.5;
+        p.color = color;
+        spawned++;
+      }
+    }
+  }
+
+  const bullets = Array.from({ length: CONFIG.MAX_BULLETS }, () => ({
+    active: false, x: 0, y: 0, vx: 0, vy: 0, r: 8, life: 0,
+  }));
+  function spawnBullet(x, y, vx, vy, r = 8) {
+    for (let i = 0; i < bullets.length; i++) {
+      const b = bullets[i];
+      if (!b.active) {
+        b.active = true;
+        b.x = x; b.y = y; b.vx = vx; b.vy = vy; b.r = r; b.life = 4.0;
+        return;
+      }
+    }
+  }
+
+  // =========================================================================
+  // 7. LEVEL DATA
+  // =========================================================================
+  function buildLevels() {
+    return [
+      // Level 1: Calibration Vault
+      {
+        name: 'Calibration Vault',
+        width: 1900, height: 760, timeLimit: 0,
+        spawn: { x: 100, y: 520 },
+        platforms: [
+          { x: 0, y: 600, w: 620, h: 160 },
+          { x: 700, y: 540, w: 280, h: 32 },
+          { x: 1040, y: 460, w: 260, h: 32 },
+          { x: 1360, y: 540, w: 540, h: 220 },
+          { x: 340, y: 450, w: 180, h: 24 },
+          { x: 760, y: 360, w: 180, h: 24 },
+          { x: 1120, y: 300, w: 170, h: 24 },
+          { x: 1500, y: 380, w: 240, h: 26 },
+        ],
+        records: [
+          { x: 260, y: 560, corrupted: false },
+          { x: 430, y: 410, corrupted: false },
+          { x: 540, y: 560, corrupted: true },
+          { x: 850, y: 320, corrupted: false },
+          { x: 840, y: 500, corrupted: true },
+          { x: 1200, y: 260, corrupted: false },
+          { x: 1620, y: 340, corrupted: false },
+          { x: 1760, y: 500, corrupted: true },
+        ],
+        enemies: [
+          { x: 760, y: 512, minX: 710, maxX: 950, speed: 85, hp: 1, kind: 'patrol' },
+          { x: 1460, y: 512, minX: 1380, maxX: 1820, speed: 105, hp: 1, kind: 'patrol' },
+        ],
+        checkpoints: [{ x: 1080, y: 460 }],
+        portal: { x: 1810, y: 480 },
+      },
+      // Level 2: Shifting Sector
+      {
+        name: 'Shifting Sector',
+        width: 2150, height: 780, timeLimit: 95,
+        spawn: { x: 90, y: 540 },
+        platforms: [
+          { x: 0, y: 620, w: 360, h: 160 },
+          { x: 440, y: 540, w: 190, h: 28, moveX: 120, speed: 1.4 },
+          { x: 820, y: 460, w: 220, h: 28, toggle: 2.8, phase: 0 },
+          { x: 1120, y: 540, w: 260, h: 220 },
+          { x: 1460, y: 450, w: 190, h: 28, moveY: 90, speed: 1.6 },
+          { x: 1720, y: 520, w: 430, h: 260 },
+          { x: 160, y: 440, w: 150, h: 24 },
+          { x: 1160, y: 360, w: 180, h: 24 },
+          { x: 1800, y: 340, w: 210, h: 26 },
+        ],
+        records: [
+          { x: 230, y: 400, corrupted: false },
+          { x: 520, y: 480, corrupted: false },
+          { x: 930, y: 410, corrupted: false },
+          { x: 970, y: 410, corrupted: true },
+          { x: 1250, y: 320, corrupted: false },
+          { x: 1320, y: 500, corrupted: true },
+          { x: 1550, y: 360, corrupted: false },
+          { x: 1900, y: 300, corrupted: false },
+        ],
+        enemies: [
+          { x: 1180, y: 512, minX: 1130, maxX: 1350, speed: 115, hp: 1, kind: 'patrol' },
+          { x: 1760, y: 492, minX: 1740, maxX: 2050, speed: 125, hp: 2, kind: 'shooter', cd: 2.2 },
+          { x: 900, y: 240, minX: 780, maxX: 1140, speed: 95, hp: 1, kind: 'hover' },
+        ],
+        checkpoints: [{ x: 1240, y: 540 }],
+        portal: { x: 2050, y: 460 },
+      },
+      // Level 3: Overclock Core (Boss)
+      {
+        name: 'Overclock Core',
+        width: 1400, height: 760, timeLimit: 0,
+        spawn: { x: 140, y: 540 },
+        platforms: [
+          { x: 0, y: 620, w: 1400, h: 140 },
+          { x: 180, y: 470, w: 220, h: 26 },
+          { x: 590, y: 390, w: 220, h: 26 },
+          { x: 1000, y: 470, w: 220, h: 26 },
+        ],
+        records: [
+          { x: 290, y: 430, corrupted: false },
+          { x: 700, y: 350, corrupted: false },
+          { x: 1110, y: 430, corrupted: false },
+        ],
+        enemies: [],
+        checkpoints: [],
+        boss: {
+          x: 700, y: 240, hp: 12, maxHp: 12, r: 44, phase: 1,
+          timer: 1.6, telegraph: 0, angle: 0, dead: false,
+        },
+        portal: null,
+      },
+    ];
+  }
+
+  // =========================================================================
+  // 8. GAME STATE
+  // =========================================================================
+  let gameState = 'MENU'; // MENU, PLAYING, PAUSED, UPGRADE, GAMEOVER, VICTORY
+  let debugMode = false;
+  let currentLevelIdx = 0;
+  let level = null;
+  let score = 0;
+  let runTimer = 0;
+  let levelTimer = 0;
+  let hitStopTimer = 0;
+  let worldTime = 0;
+  let lastCheckpoint = null;
+  let prevMenuTarget = 'MENU';
+
+  const upgrades = {
+    maxHp: 4,
+    dashCd: CONFIG.DASH_COOLDOWN,
+    pulseRange: CONFIG.PULSE_BASE_RANGE,
+  };
+
+  const player = {
+    x: 100, y: 500, w: 28, h: 38, vx: 0, vy: 0,
+    facing: 1, grounded: false, coyote: 0, jumpBuffer: 0, jumpsLeft: 2,
+    dashTimer: 0, dashCd: 0, pulseTimer: 0, pulseCd: 0,
+    invuln: 0, hp: 4, squashX: 1, squashY: 1,
+  };
+
+  function resetPools() {
+    particles.forEach((p) => { p.active = false; });
+    bullets.forEach((b) => { b.active = false; });
+  }
+
+  function loadLevel(idx, keepScore = false) {
+    currentLevelIdx = idx;
+    level = buildLevels()[idx];
+    if (!keepScore) {
+      score = 0;
+      runTimer = 0;
+      upgrades.maxHp = 4;
+      upgrades.dashCd = CONFIG.DASH_COOLDOWN;
+      upgrades.pulseRange = CONFIG.PULSE_BASE_RANGE;
+    }
+    level.platforms.forEach((p) => { p.ox = p.x; p.oy = p.y; p.solid = true; });
+    level.records.forEach((r) => { r.collected = false; r.purged = false; });
+    level.enemies.forEach((e) => { e.alive = true; e.ox = e.x; e.oy = e.y; e.dir = 1; e.fireTimer = e.cd || 2; e.warn = 0; });
+    level.checkpoints.forEach((c) => { c.active = false; });
+    lastCheckpoint = { x: level.spawn.x, y: level.spawn.y };
+    levelTimer = level.timeLimit || 0;
+    spawnPlayerAt(lastCheckpoint.x, lastCheckpoint.y);
+    player.hp = upgrades.maxHp;
+    resetPools();
+    camera.x = Math.max(0, player.x - viewW * 0.4);
+    camera.y = 0;
+    updateHUD();
+  }
+
+  function spawnPlayerAt(x, y) {
+    player.x = x; player.y = y; player.vx = 0; player.vy = 0;
+    player.grounded = false; player.coyote = 0; player.jumpBuffer = 0;
+    player.jumpsLeft = 2; player.dashTimer = 0; player.dashCd = 0;
+    player.pulseTimer = 0; player.pulseCd = 0; player.invuln = 0.8;
+    player.squashX = 1; player.squashY = 1;
+  }
+
+  function damagePlayer(amount = 1, reason = 'Integrity lost.') {
+    if (player.invuln > 0 || gameState !== 'PLAYING') return;
+    player.hp -= amount;
+    player.invuln = CONFIG.INVULN_TIME;
+    player.vy = -260;
+    player.vx = -player.facing * 200;
+    hitStopTimer = CONFIG.HIT_STOP;
+    if (saveData.settings.shake) camera.shake = 12;
+    spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#f43f5e', 16, 240);
+    AudioSys.hurt();
+    updateHUD();
+    if (player.hp <= 0) {
+      gameState = 'GAMEOVER';
+      document.getElementById('gameover-reason').textContent = reason;
+      showScreen('gameover-screen');
+    }
+  }
+
+  // =========================================================================
+  // 9. UI CONTROLLER
+  // =========================================================================
+  const screens = ['menu-screen', 'level-screen', 'settings-screen', 'pause-screen', 'upgrade-screen', 'gameover-screen', 'victory-screen'];
+  function showScreen(id) {
+    screens.forEach((s) => document.getElementById(s).classList.toggle('hidden', s !== id));
+    const playing = gameState === 'PLAYING' || gameState === 'PAUSED';
+    document.getElementById('hud').classList.toggle('hidden', !playing);
+    document.getElementById('touch-controls').classList.toggle('hidden', gameState !== 'PLAYING');
+    const contBtn = document.getElementById('btn-continue');
+    contBtn.classList.toggle('hidden', saveData.unlockedLevel <= 0);
+    document.getElementById('lvl-btn-1').disabled = saveData.unlockedLevel < 1;
+    document.getElementById('lvl-btn-2').disabled = saveData.unlockedLevel < 2;
+  }
+
+  function togglePause(forcePause = false) {
+    if (gameState === 'PLAYING') {
+      gameState = 'PAUSED';
+      showScreen('pause-screen');
+    } else if (gameState === 'PAUSED' && !forcePause) {
+      gameState = 'PLAYING';
+      showScreen(null);
+    }
+  }
+
+  function updateHUD() {
+    if (!level) return;
+    const hpEl = document.getElementById('hud-hp');
+    hpEl.innerHTML = '';
+    for (let i = 0; i < upgrades.maxHp; i++) {
+      const d = document.createElement('div');
+      d.className = 'hp-dot' + (i >= player.hp ? ' empty' : '');
+      hpEl.appendChild(d);
+    }
+    const validTotal = level.records.filter((r) => !r.corrupted).length;
+    const validGot = level.records.filter((r) => !r.corrupted && r.collected).length;
+    document.getElementById('hud-level').textContent = `L${currentLevelIdx + 1}`;
+    document.getElementById('hud-records').textContent = `HEX: ${validGot}/${validTotal}`;
+    document.getElementById('hud-score').textContent = `${score}`;
+    const t = level.timeLimit > 0 ? Math.max(0, levelTimer) : runTimer;
+    const mm = String(Math.floor(t / 60)).padStart(2, '0');
+    const ss = String(Math.floor(t % 60)).padStart(2, '0');
+    const timerEl = document.getElementById('hud-timer');
+    timerEl.textContent = `${mm}:${ss}`;
+    timerEl.style.color = level.timeLimit > 0 && levelTimer < 15 ? '#f43f5e' : '#ffffff';
+  }
+
+  // Button wiring
+  document.getElementById('btn-play').onclick = () => {
+    AudioSys.unlock();
+    loadLevel(0, false);
+    gameState = 'PLAYING';
+    showScreen(null);
+  };
+  document.getElementById('btn-continue').onclick = () => {
+    AudioSys.unlock();
+    loadLevel(saveData.unlockedLevel, false);
+    gameState = 'PLAYING';
+    showScreen(null);
+  };
+  document.getElementById('btn-levels').onclick = () => showScreen('level-screen');
+  document.getElementById('btn-level-back').onclick = () => showScreen('menu-screen');
+  document.querySelectorAll('#level-screen button[data-level]').forEach((b) => {
+    b.onclick = () => {
+      AudioSys.unlock();
+      loadLevel(Number(b.dataset.level), false);
+      gameState = 'PLAYING';
+      showScreen(null);
+    };
+  });
+  document.getElementById('btn-settings').onclick = () => { prevMenuTarget = 'MENU'; showScreen('settings-screen'); };
+  document.getElementById('btn-pause-settings').onclick = () => { prevMenuTarget = 'PAUSED'; showScreen('settings-screen'); };
+  document.getElementById('btn-settings-back').onclick = () => showScreen(prevMenuTarget === 'PAUSED' ? 'pause-screen' : 'menu-screen');
+  document.getElementById('set-music').value = saveData.settings.musicVol;
+  document.getElementById('set-sfx').value = saveData.settings.sfxVol;
+  document.getElementById('set-shake').textContent = saveData.settings.shake ? 'ON' : 'OFF';
+  document.getElementById('set-music').oninput = (e) => { saveData.settings.musicVol = Number(e.target.value); writeSave(saveData); };
+  document.getElementById('set-sfx').oninput = (e) => { saveData.settings.sfxVol = Number(e.target.value); writeSave(saveData); };
+  document.getElementById('set-shake').onclick = (e) => {
+    saveData.settings.shake = !saveData.settings.shake;
+    e.target.textContent = saveData.settings.shake ? 'ON' : 'OFF';
+    writeSave(saveData);
+  };
+  document.getElementById('set-reset').onclick = () => {
+    saveData = defaultSave();
+    writeSave(saveData);
+    showScreen('settings-screen');
+  };
+  document.getElementById('btn-pause').onclick = () => togglePause();
+  document.getElementById('btn-mute').onclick = (e) => {
+    AudioSys.muted = !AudioSys.muted;
+    e.target.textContent = AudioSys.muted ? '🔇' : '🔊';
+  };
+  document.getElementById('btn-resume').onclick = () => togglePause();
+  document.getElementById('btn-restart-pause').onclick = () => {
+    loadLevel(currentLevelIdx, true);
+    gameState = 'PLAYING';
+    showScreen(null);
+  };
+  document.getElementById('btn-pause-menu').onclick = () => { gameState = 'MENU'; showScreen('menu-screen'); };
+  document.getElementById('btn-retry').onclick = () => {
+    loadLevel(currentLevelIdx, true);
+    gameState = 'PLAYING';
+    showScreen(null);
+  };
+  document.getElementById('btn-gameover-menu').onclick = () => { gameState = 'MENU'; showScreen('menu-screen'); };
+  document.getElementById('btn-play-again').onclick = () => {
+    loadLevel(0, false);
+    gameState = 'PLAYING';
+    showScreen(null);
+  };
+  document.getElementById('btn-victory-menu').onclick = () => { gameState = 'MENU'; showScreen('menu-screen'); };
+
+  const applyUpgrade = (type) => {
+    if (type === 'hp') upgrades.maxHp += 1;
+    if (type === 'dash') upgrades.dashCd *= 0.65;
+    if (type === 'pulse') upgrades.pulseRange *= 1.4;
+    loadLevel(currentLevelIdx + 1, true);
+    gameState = 'PLAYING';
+    showScreen(null);
+  };
+  document.getElementById('upg-hp').onclick = () => applyUpgrade('hp');
+  document.getElementById('upg-dash').onclick = () => applyUpgrade('dash');
+  document.getElementById('upg-pulse').onclick = () => applyUpgrade('pulse');
+
+  // =========================================================================
+  // 10. SIMULATION STEP
+  // =========================================================================
+  function rectOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+  }
+
+  function step(dt) {
+    if (gameState !== 'PLAYING') return;
+    if (hitStopTimer > 0) { hitStopTimer -= dt; return; }
+
+    worldTime += dt;
+    runTimer += dt;
+    if (level.timeLimit > 0) {
+      levelTimer -= dt;
+      if (levelTimer <= 0) {
+        damagePlayer(99, 'Countdown expired before vault restore.');
+        return;
+      }
+    }
+
+    // Moving / toggling platforms
+    level.platforms.forEach((p) => {
+      const oldX = p.x, oldY = p.y;
+      if (p.moveX) p.x = p.ox + Math.sin(worldTime * p.speed) * p.moveX;
+      if (p.moveY) p.y = p.oy + Math.sin(worldTime * p.speed) * p.moveY;
+      p.dx = p.x - oldX;
+      p.dy = p.y - oldY;
+      if (p.toggle) {
+        const cyc = (worldTime + (p.phase || 0)) % (p.toggle * 2);
+        p.solid = cyc < p.toggle;
+      } else {
+        p.solid = true;
+      }
+    });
+
+    // Player inputs
+    const moveL = keys.ArrowLeft || keys.KeyA;
+    const moveR = keys.ArrowRight || keys.KeyD;
+    const inputX = (moveR ? 1 : 0) - (moveL ? 1 : 0);
+    if (inputX !== 0) player.facing = inputX;
+
+    if (pressed.Space || pressed.ArrowUp || pressed.KeyW) player.jumpBuffer = CONFIG.JUMP_BUFFER;
+    if (player.jumpBuffer > 0) player.jumpBuffer -= dt;
+    if (player.coyote > 0) player.coyote -= dt;
+    if (player.invuln > 0) player.invuln -= dt;
+    if (player.dashCd > 0) player.dashCd -= dt;
+    if (player.pulseCd > 0) player.pulseCd -= dt;
+    if (player.pulseTimer > 0) player.pulseTimer -= dt;
+
+    // Dash
+    if ((pressed.ShiftLeft || pressed.ShiftRight) && player.dashCd <= 0 && player.dashTimer <= 0) {
+      player.dashTimer = CONFIG.DASH_TIME;
+      player.dashCd = upgrades.dashCd;
+      player.vx = player.facing * CONFIG.DASH_SPEED;
+      player.vy = 0;
+      player.squashX = 1.35; player.squashY = 0.72;
+      AudioSys.dash();
+      spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#38bdf8', 8, 120);
+    }
+
+    // Purge pulse
+    if (pressed.KeyJ && player.pulseCd <= 0) {
+      player.pulseTimer = CONFIG.PULSE_TIME;
+      player.pulseCd = CONFIG.PULSE_COOLDOWN;
+      AudioSys.pulse();
+      const px = player.x + player.w / 2;
+      const py = player.y + player.h / 2;
+      spawnParticles(px, py, '#34d399', 10, 190);
+      // Purge corrupted records & hit enemies
+      level.records.forEach((r) => {
+        if (r.corrupted && !r.purged && Math.hypot(r.x - px, r.y - py) < upgrades.pulseRange) {
+          r.purged = true;
+          score += 150;
+          AudioSys.purge();
+          spawnParticles(r.x, r.y, '#f59e0b', 14, 210);
+        }
+      });
+      level.enemies.forEach((e) => {
+        if (e.alive && Math.hypot(e.x - px, e.y - py) < upgrades.pulseRange + 16) {
+          e.hp -= 1;
+          hitStopTimer = 0.04;
+          spawnParticles(e.x, e.y, '#f43f5e', 12, 200);
+          if (e.hp <= 0) { e.alive = false; score += 200; AudioSys.purge(); }
+        }
+      });
+      if (level.boss && !level.boss.dead && Math.hypot(level.boss.x - px, level.boss.y - py) < upgrades.pulseRange + level.boss.r) {
+        level.boss.hp -= 1;
+        hitStopTimer = 0.05;
+        if (saveData.settings.shake) camera.shake = 9;
+        spawnParticles(level.boss.x, level.boss.y, '#38bdf8', 18, 260);
+        AudioSys.purge();
+        if (level.boss.hp <= 0) {
+          level.boss.dead = true;
+          score += 1500;
+          AudioSys.win();
+          saveData.bestScore = Math.max(saveData.bestScore, score);
+          saveData.unlockedLevel = 2;
+          writeSave(saveData);
+          const stars = player.hp >= upgrades.maxHp ? '★★★' : player.hp >= 2 ? '★★☆' : '★☆☆';
+          document.getElementById('victory-stars').textContent = stars;
+          document.getElementById('victory-stats').textContent = `Score: ${score}  •  Time: ${Math.floor(runTimer)}s`;
+          gameState = 'VICTORY';
+          showScreen('victory-screen');
+          return;
+        }
+      }
+    }
+
+    // Horizontal motion
+    if (player.dashTimer > 0) {
+      player.dashTimer -= dt;
+    } else {
+      const targetVx = inputX * CONFIG.PLAYER_SPEED;
+      const accel = inputX !== 0 ? CONFIG.PLAYER_ACCEL : CONFIG.PLAYER_FRICTION;
+      if (player.vx < targetVx) player.vx = Math.min(targetVx, player.vx + accel * dt);
+      else if (player.vx > targetVx) player.vx = Math.max(targetVx, player.vx - accel * dt);
+      player.vy = Math.min(920, player.vy + CONFIG.GRAVITY * dt);
+    }
+
+    // Jump / Double Jump
+    if (player.jumpBuffer > 0) {
+      if (player.coyote > 0) {
+        player.vy = CONFIG.JUMP_VEL;
+        player.grounded = false;
+        player.coyote = 0;
+        player.jumpBuffer = 0;
+        player.jumpsLeft = 1;
+        player.squashX = 0.78; player.squashY = 1.28;
+        AudioSys.jump();
+      } else if (player.jumpsLeft > 0) {
+        player.vy = CONFIG.DOUBLE_JUMP_VEL;
+        player.jumpBuffer = 0;
+        player.jumpsLeft--;
+        player.squashX = 0.8; player.squashY = 1.24;
+        AudioSys.jump();
+        spawnParticles(player.x + player.w / 2, player.y + player.h, '#38bdf8', 7, 110);
+      }
+    }
+    if (!(keys.Space || keys.ArrowUp || keys.KeyW) && player.vy < -180) {
+      player.vy *= (1 - (1 - CONFIG.JUMP_CUT) * dt * 10);
+    }
+
+    // Move & Collide X
+    player.x += player.vx * dt;
+    player.x = Math.max(0, Math.min(level.width - player.w, player.x));
+    for (const p of level.platforms) {
+      if (!p.solid) continue;
+      if (rectOverlap(player.x, player.y, player.w, player.h, p.x, p.y, p.w, p.h)) {
+        if (player.vx > 0) player.x = p.x - player.w;
+        else if (player.vx < 0) player.x = p.x + p.w;
+        player.vx = 0;
+      }
+    }
+
+    // Move & Collide Y
+    const wasGrounded = player.grounded;
+    player.grounded = false;
+    player.y += player.vy * dt;
+    for (const p of level.platforms) {
+      if (!p.solid) continue;
+      if (rectOverlap(player.x, player.y, player.w, player.h, p.x, p.y, p.w, p.h)) {
+        if (player.vy > 0) {
+          player.y = p.y - player.h;
+          player.vy = 0;
+          player.grounded = true;
+          player.coyote = CONFIG.COYOTE_TIME;
+          player.jumpsLeft = 2;
+          player.x += p.dx || 0;
+          if (!wasGrounded) { player.squashX = 1.24; player.squashY = 0.8; }
+        } else if (player.vy < 0) {
+          player.y = p.y + p.h;
+          player.vy = 0;
+        }
+      }
+    }
+
+    // Fall pit respawn
+    if (player.y > level.height + 60) {
+      damagePlayer(1, 'Fell into unallocated memory.');
+      if (gameState === 'PLAYING') spawnPlayerAt(lastCheckpoint.x, lastCheckpoint.y);
+    }
+
+    // Squash recovery
+    player.squashX += (1 - player.squashX) * Math.min(1, dt * 12);
+    player.squashY += (1 - player.squashY) * Math.min(1, dt * 12);
+
+    // Checkpoints
+    for (const c of level.checkpoints) {
+      if (!c.active && Math.hypot(player.x + player.w / 2 - c.x, player.y + player.h - c.y) < 55) {
+        c.active = true;
+        lastCheckpoint = { x: c.x - player.w / 2, y: c.y - player.h - 4 };
+        spawnParticles(c.x, c.y - 20, '#34d399', 14, 160);
+        AudioSys.collect();
+      }
+    }
+
+    // Records
+    const pcx = player.x + player.w / 2, pcy = player.y + player.h / 2;
+    for (const r of level.records) {
+      if (r.collected || r.purged) continue;
+      if (Math.hypot(r.x - pcx, r.y - pcy) < 30) {
+        if (r.corrupted) {
+          damagePlayer(1, 'Touched a corrupted X-entry! Purge it with J.');
+        } else {
+          r.collected = true;
+          score += 100;
+          AudioSys.collect();
+          spawnParticles(r.x, r.y, '#34d399', 12, 160);
+        }
+      }
+    }
+
+    // Enemies
+    for (const e of level.enemies) {
+      if (!e.alive) continue;
+      if (e.kind === 'patrol' || e.kind === 'shooter') {
+        e.x += e.dir * e.speed * dt;
+        if (e.x <= e.minX) e.dir = 1;
+        if (e.x >= e.maxX) e.dir = -1;
+      } else if (e.kind === 'hover') {
+        e.x += e.dir * e.speed * dt;
+        e.y = e.oy + Math.sin(worldTime * 3) * 28;
+        if (e.x <= e.minX) e.dir = 1;
+        if (e.x >= e.maxX) e.dir = -1;
+      }
+      if (e.kind === 'shooter') {
+        e.fireTimer -= dt;
+        e.warn = e.fireTimer < 0.55 ? 1 : 0;
+        if (e.fireTimer <= 0) {
+          e.fireTimer = e.cd || 2.2;
+          const ang = Math.atan2(pcy - e.y, pcx - e.x);
+          spawnBullet(e.x, e.y, Math.cos(ang) * 290, Math.sin(ang) * 290, 7);
+        }
+      }
+      if (Math.hypot(e.x - pcx, e.y - pcy) < 28) {
+        damagePlayer(1, 'Hit by a rogue daemon.');
+      }
+    }
+
+    // Boss AI (3 phases)
+    if (level.boss && !level.boss.dead) {
+      const b = level.boss;
+      b.phase = b.hp > 8 ? 1 : b.hp > 4 ? 2 : 3;
+      b.angle += dt * (1.2 + b.phase * 0.5);
+      b.x = 700 + Math.sin(worldTime * (0.9 + b.phase * 0.25)) * (260 + b.phase * 40);
+      b.y = 220 + Math.cos(worldTime * 1.6) * 55;
+      b.timer -= dt;
+      b.telegraph = b.timer < 0.55 ? 1 : 0;
+      if (b.timer <= 0) {
+        b.timer = b.phase === 1 ? 1.8 : b.phase === 2 ? 1.35 : 0.95;
+        const count = b.phase === 1 ? 5 : b.phase === 2 ? 7 : 10;
+        for (let i = 0; i < count; i++) {
+          const a = (Math.PI * 2 * i) / count + b.angle;
+          spawnBullet(b.x, b.y, Math.cos(a) * (230 + b.phase * 30), Math.sin(a) * (230 + b.phase * 30), 8);
+        }
+      }
+      if (Math.hypot(b.x - pcx, b.y - pcy) < b.r + 14) damagePlayer(1, 'Collided with the Rogue Kernel.');
+    }
+
+    // Bullets
+    for (const bl of bullets) {
+      if (!bl.active) continue;
+      bl.x += bl.vx * dt;
+      bl.y += bl.vy * dt;
+      bl.life -= dt;
+      if (bl.life <= 0 || bl.x < -50 || bl.x > level.width + 50 || bl.y < -50 || bl.y > level.height + 50) {
+        bl.active = false;
+        continue;
+      }
+      if (Math.hypot(bl.x - pcx, bl.y - pcy) < bl.r + 13) {
+        bl.active = false;
+        damagePlayer(1, 'Struck by a corrupted packet.');
+      }
+    }
+
+    // Portal exit
+    if (level.portal) {
+      const validLeft = level.records.some((r) => !r.corrupted && !r.collected);
+      if (!validLeft && Math.hypot(level.portal.x - pcx, level.portal.y - pcy) < 48) {
+        AudioSys.win();
+        score += 500;
+        saveData.bestScore = Math.max(saveData.bestScore, score);
+        if (currentLevelIdx + 1 > saveData.unlockedLevel) saveData.unlockedLevel = currentLevelIdx + 1;
+        writeSave(saveData);
+        document.getElementById('upgrade-stats').textContent = `Level ${currentLevelIdx + 1} cleared • Score: ${score}`;
+        gameState = 'UPGRADE';
+        showScreen('upgrade-screen');
+      }
+    }
+
+    // Particles
+    for (const p of particles) {
+      if (!p.active) continue;
+      p.life -= dt;
+      if (p.life <= 0) { p.active = false; continue; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 320 * dt;
+    }
+
+    // Camera smooth follow with look-ahead
+    const targetCamX = Math.max(0, Math.min(Math.max(0, level.width - viewW), player.x - viewW * 0.42 + player.facing * 70));
+    const targetCamY = Math.max(0, Math.min(Math.max(0, level.height - viewH), player.y - viewH * 0.52));
+    camera.x += (targetCamX - camera.x) * Math.min(1, dt * 6);
+    camera.y += (targetCamY - camera.y) * Math.min(1, dt * 6);
+    camera.shake *= Math.pow(0.02, dt);
+
+    updateHUD();
+  }
+
+  // =========================================================================
+  // 11. RENDERING
+  // =========================================================================
+  function drawHex(x, y, r) {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI / 3) * i - Math.PI / 6;
+      const px = x + Math.cos(a) * r;
+      const py = y + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, viewW, viewH);
+
+    // 3-Layer Parallax Background
+    const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+    grad.addColorStop(0, '#070b14');
+    grad.addColorStop(1, '#0c1629');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // Layer 1: Far grid
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
+    ctx.lineWidth = 1;
+    const g1 = -(camera.x * 0.15) % 80;
+    for (let x = g1; x < viewW; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, viewH); ctx.stroke(); }
+    for (let y = 0; y < viewH; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(viewW, y); ctx.stroke(); }
+
+    // Layer 2: Distant server racks
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    const off2 = -(camera.x * 0.35) % 260;
+    for (let x = off2 - 260; x < viewW + 260; x += 260) {
+      ctx.fillRect(x, viewH - 360, 110, 360);
+      ctx.fillRect(x + 130, viewH - 250, 90, 250);
+    }
+
+    if (!level) return;
+
+    const sx = saveData.settings.shake ? (Math.random() - 0.5) * camera.shake * 2 : 0;
+    const sy = saveData.settings.shake ? (Math.random() - 0.5) * camera.shake * 2 : 0;
+    ctx.save();
+    ctx.translate(-Math.round(camera.x + sx), -Math.round(camera.y + sy));
+
+    // Platforms
+    for (const p of level.platforms) {
+      if (!p.solid) {
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        ctx.setLineDash([6, 6]);
+        ctx.strokeRect(p.x, p.y, p.w, p.h);
+        ctx.setLineDash([]);
+        continue;
+      }
+      ctx.fillStyle = '#111c33';
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = p.toggle ? '#f59e0b' : '#38bdf8';
+      ctx.fillRect(p.x, p.y, p.w, 4);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
+    }
+
+    // Checkpoints
+    for (const c of level.checkpoints) {
+      ctx.fillStyle = c.active ? '#34d399' : '#64748b';
+      ctx.fillRect(c.x - 3, c.y - 48, 6, 48);
+      ctx.beginPath();
+      ctx.moveTo(c.x + 3, c.y - 48);
+      ctx.lineTo(c.x + 26, c.y - 38);
+      ctx.lineTo(c.x + 3, c.y - 28);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Portal
+    if (level.portal) {
+      const ready = !level.records.some((r) => !r.corrupted && !r.collected);
+      ctx.strokeStyle = ready ? '#34d399' : '#475569';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(level.portal.x, level.portal.y, 30 + Math.sin(worldTime * 5) * 3, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = ready ? 'rgba(52, 211, 153, 0.22)' : 'rgba(71, 85, 105, 0.15)';
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(ready ? 'EXIT' : 'LOCKED', level.portal.x, level.portal.y + 4);
+    }
+
+    // Records (Hex = valid, Diamond + X = corrupted)
+    for (const r of level.records) {
+      if (r.collected || r.purged) continue;
+      const bob = Math.sin(worldTime * 4 + r.x) * 5;
+      if (r.corrupted) {
+        ctx.save();
+        ctx.translate(r.x, r.y + bob);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = '#f43f5e';
+        ctx.fillRect(-11, -11, 22, 22);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-11, -11, 22, 22);
+        ctx.restore();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(r.x - 5, r.y + bob - 5); ctx.lineTo(r.x + 5, r.y + bob + 5);
+        ctx.moveTo(r.x + 5, r.y + bob - 5); ctx.lineTo(r.x - 5, r.y + bob + 5);
+        ctx.stroke();
+      } else {
+        drawHex(r.x, r.y + bob, 14);
+        ctx.fillStyle = '#34d399';
+        ctx.fill();
+        ctx.strokeStyle = '#d1fae5';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
+    // Enemies
+    for (const e of level.enemies) {
+      if (!e.alive) continue;
+      ctx.fillStyle = e.warn ? '#fde047' : '#fb7185';
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Boss
+    if (level.boss && !level.boss.dead) {
+      const b = level.boss;
+      if (b.telegraph) {
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.7)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r + 16 + Math.sin(worldTime * 30) * 6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = b.phase === 3 ? '#f43f5e' : b.phase === 2 ? '#f59e0b' : '#a855f7';
+      drawHex(b.x, b.y, b.r);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      // Boss HP bar
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(b.x - 60, b.y - b.r - 22, 120, 10);
+      ctx.fillStyle = '#34d399';
+      ctx.fillRect(b.x - 60, b.y - b.r - 22, 120 * (b.hp / b.maxHp), 10);
+    }
+
+    // Bullets
+    for (const bl of bullets) {
+      if (!bl.active) continue;
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.arc(bl.x, bl.y, bl.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Player Purge Pulse Ring
+    if (player.pulseTimer > 0) {
+      const ratio = 1 - player.pulseTimer / CONFIG.PULSE_TIME;
+      ctx.strokeStyle = `rgba(52, 211, 153, ${1 - ratio})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(player.x + player.w / 2, player.y + player.h / 2, upgrades.pulseRange * (0.4 + ratio * 0.6), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Player
+    const blink = player.invuln > 0 && Math.floor(worldTime * 16) % 2 === 0;
+    if (!blink) {
+      ctx.save();
+      ctx.translate(player.x + player.w / 2, player.y + player.h);
+      ctx.scale(player.squashX, player.squashY);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(-player.w / 2, -player.h, player.w, player.h);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(player.facing > 0 ? 1 : -11, -player.h + 8, 10, 8);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(player.facing > 0 ? 4 : -9, -player.h + 10, 5, 4);
+      ctx.restore();
+    }
+
+    // Particles
+    for (const p of particles) {
+      if (!p.active) continue;
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+
+    // Debug hitboxes
+    if (debugMode) {
+      ctx.strokeStyle = '#00ff00';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(player.x, player.y, player.w, player.h);
+      level.enemies.forEach((e) => { if (e.alive) ctx.strokeRect(e.x - 16, e.y - 16, 32, 32); });
+    }
+    ctx.restore();
+
+    if (debugMode) {
+      const activeP = particles.filter((p) => p.active).length;
+      const activeB = bullets.filter((b) => b.active).length;
+      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      ctx.fillRect(10, viewH - 58, 250, 48);
+      ctx.fillStyle = '#34d399';
+      ctx.font = '12px monospace';
+      ctx.fillText(`FPS: ${fps} | State: ${gameState}`, 18, viewH - 38);
+      ctx.fillText(`Particles: ${activeP} | Bullets: ${activeB}`, 18, viewH - 20);
+    }
+  }
+
+  // =========================================================================
+  // 12. FIXED-TIMESTEP LOOP
+  // =========================================================================
+  let lastTs = 0, acc = 0, fps = 60, frameCount = 0, fpsTimer = 0;
+
+  function loop(ts) {
+    if (!lastTs) lastTs = ts;
+    const rawDt = Math.min(CONFIG.MAX_FRAME_DT, (ts - lastTs) / 1000);
+    lastTs = ts;
+    acc += rawDt;
+
+    frameCount++;
+    fpsTimer += rawDt;
+    if (fpsTimer >= 0.5) {
+      fps = Math.round(frameCount / fpsTimer);
+      frameCount = 0;
+      fpsTimer = 0;
+    }
+
+    while (acc >= CONFIG.FIXED_DT) {
+      step(CONFIG.FIXED_DT);
+      for (const k in pressed) pressed[k] = false;
+      acc -= CONFIG.FIXED_DT;
+    }
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  showScreen('menu-screen');
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
