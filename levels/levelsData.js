@@ -3,7 +3,7 @@ export const LEVELS = [
     id: 1,
     code: "SECTOR-01",
     name: "Low-Hazard Archive Vault",
-    subtitle: "Learn core extraction: collect intact green records, purge red corrupted blocks, and reach the extraction node.",
+    subtitle: "Learn core extraction: colect intact green records, purge red corrupted blocks, and reach the extraction node.",
     timeLimit: 75,
     recordsToRestore: 6,
     movingPlatforms: false,
